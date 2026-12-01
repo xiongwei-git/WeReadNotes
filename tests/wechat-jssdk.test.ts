@@ -90,7 +90,11 @@ test("caches the WeChat access token and jsapi ticket before expiry", async () =
     if (url.startsWith("https://api.weixin.qq.com/cgi-bin/ticket/getticket?")) {
       assert.match(url, /access_token=access-token/);
       assert.match(url, /type=jsapi/);
-      return Response.json({ errcode: 0, ticket: "jsapi-ticket", expires_in: 7200 });
+      return Response.json({
+        errcode: 0,
+        ticket: "jsapi-ticket",
+        expires_in: 7200,
+      });
     }
 
     return new Response("Not found", { status: 404 });
@@ -127,4 +131,20 @@ test("does not expose WeChat upstream details through public errors", async () =
       !error.message.includes("203.0.113.10") &&
       !error.message.includes("test-secret-value"),
   );
+});
+
+test("2Space can reuse the signer only for its isolated share page", () => {
+  assert.equal(
+    normalizeWeChatPageUrl("https://2space.cn/wechat-share.html"),
+    "https://2space.cn/wechat-share.html",
+  );
+  for (const url of [
+    "https://2space.cn/",
+    "https://2space.cn/wechat-share.html?secret=x",
+    "https://2space.cn/wechat-share.html#secret",
+    "https://2space.cn/space",
+    "https://2space.cn.evil.example/wechat-share.html",
+  ]) {
+    assert.throws(() => normalizeWeChatPageUrl(url));
+  }
 });

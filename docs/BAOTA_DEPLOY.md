@@ -482,3 +482,7 @@ which node
 - [宝塔面板 Next.js 项目部署教程](https://docs.bt.cn/practical-tutorials/nextjs-deployment)
 - [宝塔面板反向代理配置指南](https://docs.bt.cn/user-guide/site/php/site-config/reverse-proxy)
 - [vinext 官方文档](https://github.com/cloudflare/vinext)
+
+## 2Space 共用公众号签名
+
+2Space 通过服务端代理复用本项目的公众号签名。额外白名单仅允许精确的 `https://2space.cn/wechat-share.html`，含查询参数、片段或其他路径的 2Space 地址不在例外内。2026-12-01 已验证 2Space 公网签名接口返回 HTTP 200。

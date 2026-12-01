@@ -5,9 +5,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 8_000;
 const MAX_SIGNED_URL_LENGTH = 2_048;
 
 export type WeChatJssdkErrorCode =
-  | "INVALID_URL"
-  | "NOT_CONFIGURED"
-  | "WECHAT_UPSTREAM_ERROR";
+  "INVALID_URL" | "NOT_CONFIGURED" | "WECHAT_UPSTREAM_ERROR";
 
 const publicErrorMessages: Record<WeChatJssdkErrorCode, string> = {
   INVALID_URL: "分享页面地址无效",
@@ -58,7 +56,8 @@ export function normalizeWeChatPageUrl(rawUrl: string): string {
 
   if (
     url.protocol !== "https:" ||
-    url.origin !== WECHAT_SHARE_ORIGIN ||
+    (url.origin !== WECHAT_SHARE_ORIGIN &&
+      url.href !== "https://2space.cn/wechat-share.html") ||
     url.username ||
     url.password
   ) {
@@ -241,7 +240,5 @@ export function createWeChatTicketProvider({
 
 export function createWeChatNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return [...bytes]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
