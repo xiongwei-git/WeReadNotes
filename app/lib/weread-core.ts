@@ -1,4 +1,4 @@
-export const WEREAD_SKILL_VERSION = "1.0.5";
+export const WEREAD_SKILL_VERSION = "1.0.6";
 
 const endpointParams = {
   "/shelf/sync": [],
@@ -304,12 +304,16 @@ export function buildWeReadNotebookReaderUrl(
     || officialWeReadLink(notebook?.deepLink);
 }
 
-export class GatewayUpgradeRequiredError extends Error {}
-
-export function assertGatewayCompatible(data: object): void {
-  if (Object.hasOwn(data, "upgrade_info")) {
-    throw new GatewayUpgradeRequiredError("微信读书接口需要更新，请联系网站维护者更新后重试。");
+export function readGatewayResponse<T extends { errcode?: number; errmsg?: string }>(
+  data: T,
+  ok: boolean,
+  onUpgrade: () => void,
+): T {
+  if (!ok || (typeof data.errcode === "number" && data.errcode !== 0)) {
+    throw new Error(data.errmsg || "微信读书数据暂时不可用");
   }
+  if (Object.hasOwn(data, "upgrade_info")) onUpgrade();
+  return data;
 }
 
 export function isAllowedApiName(value: unknown): value is AllowedApiName {
@@ -847,15 +851,4 @@ export function groupBookNotes(
     }))
     .filter((group) => group.items.length > 0)
     .sort((a, b) => a.chapterIdx - b.chapterIdx);
-}
-
-
-export function findGatewayUpgradeError(
-  results: readonly PromiseSettledResult<unknown>[],
-): GatewayUpgradeRequiredError | undefined {
-  for (const result of results) {
-    if (result.status === "rejected" && result.reason instanceof GatewayUpgradeRequiredError) {
-      return result.reason;
-    }
-  }
 }

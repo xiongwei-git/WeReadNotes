@@ -16,8 +16,6 @@ import {
 import { BookDetailDialog } from "./components/BookDetailDialog";
 import { WeReadMark } from "./components/WeReadMark";
 import {
-  assertGatewayCompatible,
-  findGatewayUpgradeError,
   buildBookMarkdown,
   buildLibraryItems,
   buildWeReadNotebookReaderUrl,
@@ -29,6 +27,7 @@ import {
   groupBookNotes,
   mergeShelfReadingMetadata,
   normalizeBookDetail,
+  readGatewayResponse,
   type BookDetail,
   type BookSortMode,
   type LibraryBookItem,
@@ -248,11 +247,9 @@ async function callGateway<T extends { errcode?: number; errmsg?: string }>(
     upgrade_info?: { message?: string };
   };
 
-  assertGatewayCompatible(data);
-  if (!response.ok || (typeof data.errcode === "number" && data.errcode !== 0)) {
-    throw new Error(data.errmsg || "微信读书数据暂时不可用");
-  }
-  return data;
+  return readGatewayResponse(data, response.ok, () => {
+    window.dispatchEvent(new Event("weread-gateway-upgrade"));
+  });
 }
 
 async function loadAllNotebooks(apiKey: string) {
@@ -284,9 +281,6 @@ async function loadWorkspaceLibrary(apiKey: string) {
     loadAllNotebooks(apiKey),
     callGateway<ShelfResponse>(apiKey, "/shelf/sync"),
   ]);
-
-  const upgradeError = findGatewayUpgradeError([notebookResult, shelfResult]);
-  if (upgradeError) throw upgradeError;
 
   if (
     notebookResult.status === "rejected" &&
@@ -363,9 +357,6 @@ async function loadBookDetail(apiKey: string, bookId: string) {
     callGateway<BookProgressResponse>(apiKey, "/book/getprogress", { bookId }),
     callGateway<ChapterInfoResponse>(apiKey, "/book/chapterinfo", { bookId }),
   ]);
-
-  const upgradeError = findGatewayUpgradeError([infoResult, progressResult, chapterResult]);
-  if (upgradeError) throw upgradeError;
 
   if (infoResult.status === "rejected" && progressResult.status === "rejected") {
     throw infoResult.reason;
@@ -663,6 +654,12 @@ export function WeReadApp() {
   const [connection, setConnection] = useState<ConnectionState>("idle");
   const [error, setError] = useState("");
   const [statsWarning, setStatsWarning] = useState("");
+  const [gatewayUpgradeAvailable, setGatewayUpgradeAvailable] = useState(false);
+  useEffect(() => {
+    const showUpgradeNotice = () => setGatewayUpgradeAvailable(true);
+    window.addEventListener("weread-gateway-upgrade", showUpgradeNotice);
+    return () => window.removeEventListener("weread-gateway-upgrade", showUpgradeNotice);
+  }, []);
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [shelfBooks, setShelfBooks] = useState<ShelfBook[]>([]);
   const [shelfAlbums, setShelfAlbums] = useState<ShelfAlbum[]>([]);
@@ -713,12 +710,6 @@ export function WeReadApp() {
         callGateway<ReadData>(key, "/readdata/detail", { mode: "monthly" }),
       ]);
 
-      const upgradeError = findGatewayUpgradeError([notebookResult, statsResult]);
-      if (upgradeError) {
-        setConnection("idle");
-        setError(upgradeError.message);
-        return;
-      }
       if (notebookResult.status === "rejected") {
         setConnection("idle");
         setError(
@@ -832,6 +823,10 @@ export function WeReadApp() {
     () => notebooks.reduce((sum, book) => sum + getBookNoteTotal(book), 0),
     [notebooks],
   );
+
+  const workspaceStatus = gatewayUpgradeAvailable
+    ? [syncMessage, "微信读书接口有新版本，可由网站维护者更新。"].filter(Boolean).join(" ")
+    : syncMessage;
 
   const readerUrl = buildWeReadNotebookReaderUrl({
     readerLink: selectedBook?.book.readerLink,
@@ -1055,8 +1050,6 @@ export function WeReadApp() {
             : Promise.resolve<NoteGroup[] | null>(null),
       });
 
-      const upgradeError = findGatewayUpgradeError([result.stats, result.selectedNotes]);
-      if (upgradeError) throw upgradeError;
       setNotebooks(result.notebooks.books);
       setShelfBooks(result.notebooks.shelfBooks);
       setShelfAlbums(result.notebooks.shelfAlbums);
@@ -1109,9 +1102,7 @@ export function WeReadApp() {
           setBookDetail(refreshedDetail.detail);
           setBookDetailWarning(refreshedDetail.warning);
           setBookDetailError("");
-        } catch (reason) {
-          const upgradeError = findGatewayUpgradeError([{ status: "rejected", reason }]);
-          if (upgradeError) throw upgradeError;
+        } catch {
           hasPartialFailure = true;
           setBookDetailWarning("书籍详情暂时没有更新，已保留原有内容。");
         }
@@ -1346,9 +1337,9 @@ export function WeReadApp() {
             <span
               className={`sync-message ${syncState}`}
               aria-live="polite"
-              title={syncMessage}
+              title={workspaceStatus}
             >
-              {syncMessage}
+              {workspaceStatus}
             </span>
           </div>
           <span className="connection-badge"><i />已连接</span>

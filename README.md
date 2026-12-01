@@ -153,7 +153,7 @@ bash scripts/baota-update.sh
 - 不提供跨设备账号与数据持久化
 - 不保存历史同步快照，数据以微信读书接口当前返回为准
 - “同步数据”表示重新请求官方数据，并非触发微信读书服务端缓存刷新
-- 微信读书 Agent API 契约发生变化时，项目可能需要同步更新；当前对齐 Skill 1.0.5，详见[兼容性核对](docs/WEREAD_SKILL_COMPATIBILITY.md)
+- 微信读书 Agent API 契约发生变化时，项目可能需要同步更新；当前对齐 Skill 1.0.6，详见[兼容性核对](docs/WEREAD_SKILL_COMPATIBILITY.md)
 - 微信分享卡片依赖公众号 JS-SDK 权限、JS 接口安全域名、服务器 IP 白名单和有效 AppSecret
 
 ## 相关资料

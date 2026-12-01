@@ -6,9 +6,7 @@ import {
   buildGatewayPayload,
   buildLibraryItems,
   buildWeReadNotebookReaderUrl,
-  assertGatewayCompatible,
-  findGatewayUpgradeError,
-  GatewayUpgradeRequiredError,
+  readGatewayResponse,
   filterAndSortNotebooks,
   filterAndSortLibraryItems,
   formatDuration,
@@ -301,11 +299,14 @@ test("uses official links and never synthesizes a link from bookId", () => {
   assert.equal(buildWeReadNotebookReaderUrl({ book: { readerLink: "https://evil.example/" } }), null);
 });
 
-test("rejects upgrade notices even when no message is supplied", () => {
-  for (const upgrade_info of [{}, { message: "" }, { message: "upgrade" }, null]) {
-    assert.throws(() => assertGatewayCompatible({ upgrade_info }), /需要更新/);
-  }
-  assert.doesNotThrow(() => assertGatewayCompatible({ books: [] }));
+test("keeps successful data usable when an upgrade notice is returned", () => {
+  const data = { errcode: 0, books: [{ bookId: "sample" }], upgrade_info: {} };
+  let notices = 0;
+  const onUpgrade = () => { notices += 1; };
+  assert.equal(readGatewayResponse(data, true, onUpgrade), data);
+  assert.equal(notices, 1);
+  assert.throws(() => readGatewayResponse({ ...data, errcode: 401, errmsg: "invalid key" }, true, onUpgrade), /invalid key/);
+  assert.equal(notices, 1);
 });
 
 test("searches notebooks by title or author and applies all three sort modes", () => {
@@ -432,7 +433,7 @@ test("builds a flat, version-pinned, endpoint-specific gateway payload", () => {
       api_name: "/user/notebooks",
       count: 40,
       lastSort: 1778312777,
-      skill_version: "1.0.5",
+      skill_version: "1.0.6",
     },
   );
 
@@ -444,7 +445,7 @@ test("builds a flat, version-pinned, endpoint-specific gateway payload", () => {
   assert.deepEqual(buildGatewayPayload("/book/chapterinfo", { bookId: "book-1" }), {
     api_name: "/book/chapterinfo",
     bookId: "book-1",
-    skill_version: "1.0.5",
+    skill_version: "1.0.6",
   });
 });
 
@@ -593,14 +594,4 @@ test("preserves official links through shelf merge and detail normalization", ()
   assert.equal(detail.deepLink, deepLink);
   const [item] = buildLibraryItems({ notebooks: [], shelfBooks: [{ bookId: "test", readerLink, deepLink }], shelfAlbums: [], hasArticleCollection: false });
   assert.equal(item.kind === "book" && item.readerLink, readerLink);
-});
-
-
-test("keeps upgrade errors visible across partial-success responses", () => {
-  const error = new GatewayUpgradeRequiredError("需要更新");
-  assert.equal(findGatewayUpgradeError([
-    { status: "fulfilled", value: {} },
-    { status: "rejected", reason: error },
-  ]), error);
-  assert.equal(findGatewayUpgradeError([{ status: "rejected", reason: new Error("offline") }]), undefined);
 });
