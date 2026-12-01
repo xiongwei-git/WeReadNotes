@@ -121,7 +121,7 @@ test("updates a clean main checkout and builds production assets", async () => {
 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /更新构建完成/);
-  assert.match(result.stdout, /宝塔面板.*重启/);
+  assert.match(result.stdout, /systemctl restart wereadnotes\.service/);
 
   const commandLog = await readFile(fixture.commandLog, "utf8");
   assert.match(commandLog, /git pull --ff-only origin main/);

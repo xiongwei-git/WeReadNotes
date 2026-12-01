@@ -1,5 +1,23 @@
 # WeRead Notes 宝塔面板构建与部署教程
 
+## 当前生产运行方式（2026-11-12 起）
+
+生产环境已由独立的 `wereadnotes.service` 接管 Node 进程。下文第六节的宝塔 Node 项目创建步骤仅供旧部署参考，不要在当前生产环境重新启用；旧项目保留且关闭开机自启，面板显示停止属于预期。Nginx 仍由宝塔管理。
+
+服务配置副本见 [`deploy/wereadnotes.service`](../deploy/wereadnotes.service)。运行用户为 `www`，仅监听 `127.0.0.1:3100`，继续从原 `.env.production.local` 读取服务端环境。Node 版本路径固定，升级运行时需同步核对 unit。
+
+```bash
+systemctl status wereadnotes.service
+systemctl restart wereadnotes.service
+journalctl -u wereadnotes.service --since '30 minutes ago'
+```
+
+服务已启用开机自启，退出后延迟 5 秒恢复；300 秒内最多启动 10 次，达到限制会停止重试。此时先排查日志，修复后执行 `systemctl reset-failed wereadnotes.service` 和 `systemctl start wereadnotes.service`。管理员主动 stop 不会触发自动拉起。
+
+独立 cgroup 为 `/system.slice/wereadnotes.service`，不得属于 MCP 服务，也不得配置对 MCP 的 `PartOf`、`BindsTo` 等生命周期依赖。2026-11-12 已通过强制终止网站进程后的自动恢复测试，并核对公网首页 200、无 Key API 401。未主动重启 MCP 或整机。
+
+旧启动脚本及回滚说明保存在服务器 `/www/backup/wereadnotes-systemd-20261112/`。回滚必须先停止并禁用独立服务，再恢复旧宝塔项目；不要让两套管理器同时启动应用。
+
 这份教程适用于当前仓库：
 
 - GitHub：<https://github.com/xiongwei-git/WeReadNotes>
@@ -21,12 +39,12 @@
 宝塔 Nginx
   │ http://127.0.0.1:3100
   ▼
-WeRead Notes / vinext（宝塔 PM2 守护）
+WeRead Notes / vinext（独立 systemd 守护）
   ├── HTTPS :443 出站 → i.weread.qq.com
   └── HTTPS :443 出站 → api.weixin.qq.com（微信分享签名）
 ```
 
-宝塔负责运行和守护 Node 服务，Nginx 负责域名、HTTPS 和反向代理。项目不需要 MySQL，也不需要在服务器环境变量中配置微信读书 API Key。
+systemd 负责运行和守护 Node 服务，宝塔 Nginx 负责域名、HTTPS 和反向代理。项目不需要 MySQL，也不需要在服务器环境变量中配置微信读书 API Key。
 
 ## 二、安装运行环境
 
@@ -362,7 +380,7 @@ bash scripts/baota-update.sh
 4. 执行生产构建并检查 `dist/client`、`dist/server/index.js`。
 5. 输出更新前后的提交版本和上线验收命令。
 
-为避免误操作宝塔独立管理的 PM2 环境，脚本不会自动重启服务。只有看到“更新构建完成”后，才进入宝塔 `Node 项目`点击`重启`。重启后执行：
+脚本不会自动重启服务。只有看到“更新构建完成”后，才执行 `systemctl restart wereadnotes.service`，不要使用旧宝塔 Node 项目入口。重启后执行：
 
 ```bash
 curl -I http://127.0.0.1:3100/
@@ -400,7 +418,7 @@ npm ci
 npm run build
 ```
 
-构建成功后在宝塔中重启 Node 项目。以后恢复到最新主分支：
+构建成功后执行 `systemctl restart wereadnotes.service`。以后恢复到最新主分支：
 
 ```bash
 git switch main
@@ -409,7 +427,7 @@ npm ci
 npm run build
 ```
 
-然后再次重启 Node 项目。
+然后再次执行 `systemctl restart wereadnotes.service`。
 
 ## 十三、常见问题
 

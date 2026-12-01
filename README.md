@@ -142,7 +142,7 @@ CHANGELOG.md                 # 完整版本更新记录
 
 使用宝塔面板在 Linux 服务器上安装依赖、构建，并通过 PM2 与 Nginx 运行时，请参考[宝塔面板构建与部署教程](docs/BAOTA_DEPLOY.md)。微信分享卡片还需要配置公众号 JS 接口安全域名、服务器 IP 白名单，以及仅通过服务器环境读取的 `WECHAT_APP_ID` 和 `WECHAT_APP_SECRET`。
 
-已部署的宝塔服务器可以运行以下脚本完成后续更新与构建；脚本成功后，再到宝塔 Node 项目中重启服务：
+已部署的宝塔服务器可以运行以下脚本完成后续更新与构建；脚本成功后，执行 `systemctl restart wereadnotes.service` 重启独立服务。当前生产环境的旧宝塔 Node 项目已停用，不再用它管理启停：
 
 ```bash
 bash scripts/baota-update.sh

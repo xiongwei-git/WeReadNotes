@@ -117,6 +117,6 @@ npm run build
 
 log "更新构建完成"
 printf '版本：%s -> %s\n' "$old_commit" "$new_commit"
-printf '下一步：进入宝塔面板的 Node 项目 WeReadNotes，点击“重启”。\n'
+printf '下一步：执行 systemctl restart wereadnotes.service（不要启动旧宝塔 Node 项目）。\n'
 printf '重启后验证：curl -I %s\n' "$HEALTH_URL"
 printf '预期结果：HTTP/1.1 200 OK\n'
